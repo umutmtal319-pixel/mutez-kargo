@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kargo Takip Sistemi</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+    --cream: #faf8f5;
+    --cream-dark: #f2ece5;
+    --cream-light: #fffdf9;
+    --text-dark: #3a3630;
+    --text-light: #8a857e;
+    --accent: #b8a88a;
+    --accent-hover: #a08e72;
+    --success: #7db889;
+    --warning: #e8c87a;
+    --info: #8bacc4;
+    --danger: #c48b8b;
+    --shadow: 0 4px 24px rgba(58, 54, 48, 0.08);
+    --radius: 16px;
+}
+body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--cream); color: var(--text-dark); line-height: 1.6; min-height: 100vh; }
+.login-container { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: linear-gradient(145deg, var(--cream) 0%, var(--cream-dark) 100%); }
+.login-card { background: var(--cream-light); border-radius: var(--radius); padding: 56px 48px; width: 100%; max-width: 440px; box-shadow: var(--shadow); animation: slideUp 0.6s ease; }
+@keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+.login-logo { text-align: center; margin-bottom: 36px; }
+.login-logo i { font-size: 48px; color: var(--accent); margin-bottom: 16px; }
+.login-logo h1 { font-size: 24px; font-weight: 600; color: var(--text-dark); }
+.form-group { margin-bottom: 20px; }
+.form-group label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500; color: var(--text-light); }
+.form-control { width: 100%; padding: 14px 16px; border: 1px solid #e5ddd3; border-radius: 12px; font-size: 15px; background: var(--cream); color: var(--text-dark); transition: all 0.3s ease; outline: none; font-family: inherit; }
+.form-control:focus { border-color: var(--accent); background: white; box-shadow: 0 0 0 3px rgba(184,168,138,0.15); }
+.btn { padding: 14px 28px; border: none; border-radius: 12px; font-size: 15px; font-weight: 500; cursor: pointer; transition: all 0.3s ease; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; position: relative; overflow: hidden; }
+.btn::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(255,255,255,0.15), transparent); opacity: 0; transition: opacity 0.3s; }
+.btn:hover::after { opacity: 1; }
+.btn:active { transform: scale(0.98); }
+.btn-primary { background: var(--accent); color: white; width: 100%; justify-content: center; }
+.btn-primary:hover { background: var(--accent-hover); box-shadow: 0 6px 16px rgba(184,168,138,0.3); transform: translateY(-2px); }
+.btn-secondary { background: var(--cream-dark); color: var(--text-dark); width: 100%; }
+.btn-secondary:hover { background: #e8e0d6; transform: translateY(-2px); }
+.btn-success { background: var(--success); color: white; }
+.btn-success:hover { background: #6aa876; transform: translateY(-2px); }
+.btn-warning { background: var(--warning); color: var(--text-dark); }
+.btn-info { background: var(--info); color: white; }
+.btn-danger { background: var(--danger); color: white; }
+.btn-sm { padding: 8px 16px; font-size: 13px; width: auto; }
+.dashboard { display: none; min-height: 100vh; }
+.dashboard.active { display: flex; }
+.sidebar { width: 260px; background: var(--cream-light); border-right: 1px solid #e5ddd3; padding: 32px 24px; display: flex; flex-direction: column; position: fixed; height: 100vh; overflow-y: auto; transition: all 0.3s ease; z-index: 100; }
+.sidebar-logo { font-size: 20px; font-weight: 600; color: var(--text-dark); margin-bottom: 8px; display: flex; align-items: center; gap: 12px; }
+.sidebar-logo i { color: var(--accent); font-size: 24px; }
+.sidebar-role { font-size: 12px; color: var(--text-light); margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px solid #e5ddd3; }
+.nav-item { padding: 12px 16px; margin-bottom: 4px; border-radius: 12px; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; gap: 12px; color: var(--text-light); font-weight: 500; }
+.nav-item:hover { background: var(--cream); transform: translateX(4px); }
+.nav-item.active { background: var(--accent); color: white; box-shadow: 0 4px 12px rgba(184,168,138,0.25); }
+.nav-item i { width: 20px; text-align: center; }
+.sidebar-footer { margin-top: auto; padding-top: 24px; border-top: 1px solid #e5ddd3; }
+.user-info { display: flex; align-items: center; gap: 12px; }
+.user-avatar { width: 40px; height: 40px; background: var(--cream-dark); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--accent); }
+.main-content { flex: 1; margin-left: 260px; padding: 32px; transition: margin 0.3s ease; }
+.header { margin-bottom: 32px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+.header h2 { font-size: 28px; font-weight: 600; color: var(--text-dark); }
+.header p { color: var(--text-light); font-size: 15px; margin-top: 4px; }
+.content-section { display: none; }
+.content-section.active { display: block; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 32px; }
+.stat-card { background: var(--cream-light); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); transition: transform 0.2s ease; border: 1px solid #e5ddd3; position: relative; overflow: hidden; }
+.stat-card:hover { transform: translateY(-4px); box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
+.stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent); opacity: 0; transition: opacity 0.3s ease; }
+.stat-card:hover::before { opacity: 1; }
+.stat-card .stat-icon { width: 48px; height: 48px; background: var(--cream); border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; font-size: 20px; }
+.stat-card .stat-value { font-size: 32px; font-weight: 600; color: var(--text-dark); }
+.stat-card .stat-label { font-size: 14px; color: var(--text-light); }
+.card { background: var(--cream-light); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); margin-bottom: 24px; border: 1px solid #e5ddd3; }
+.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #e5ddd3; }
+.card-header h3 { font-size: 18px; font-weight: 600; }
+.table-container { overflow-x: auto; border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid #e5ddd3; font-size: 14px; }
+th { font-size: 12px; font-weight: 600; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.5px; background: var(--cream); position: sticky; top: 0; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(184,168,138,0.05); }
+.badge { padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
+.badge-alindi { background: #fef3e2; color: #c49530; }
+.badge-yolda { background: #e3f2fd; color: #5a9dd0; }
+.badge-dagitimda { background: #f3e5f5; color: #a676ba; }
+.badge-teslim { background: #e8f5e9; color: #6aab7a; }
+.search-box { position: relative; margin-bottom: 20px; }
+.search-box input { width: 100%; padding: 14px 16px 14px 48px; border: 1px solid #e5ddd3; border-radius: 12px; font-size: 15px; background: var(--cream); outline: none; transition: all 0.3s ease; font-family: inherit; }
+.search-box input:focus { border-color: var(--accent); background: white; }
+.search-box i { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-light); }
+.form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+.timeline { position: relative; padding-left: 32px; }
+.timeline::before { content: ''; position: absolute; left: 11px; top: 0; bottom: 0; width: 2px; background: var(--cream-dark); }
+.timeline-item { position: relative; margin-bottom: 24px; }
+.timeline-dot { position: absolute; left: -32px; top: 4px; width: 24px; height: 24px; background: var(--cream-light); border: 2px solid var(--accent); border-radius: 50%; z-index: 1; transition: var(--transition); }
+.timeline-item:last-child .timeline-dot { background: var(--success); border-color: var(--success); box-shadow: 0 0 0 4px rgba(125,184,137,0.2); }
+.timeline-content { background: var(--cream); border-radius: 12px; padding: 16px; border: 1px solid #e5ddd3; transition: var(--transition); }
+.timeline-content:hover { transform: translateX(4px); box-shadow: var(--shadow); }
+.timeline-content h4 { font-size: 15px; margin-bottom: 4px; }
+.timeline-content p { font-size: 13px; color: var(--text-light); }
+.timeline-date { font-size: 12px; color: var(--text-light); margin-top: 4px; }
+.tracking-result { margin-top: 24px; animation: fadeIn 0.4s ease; }
+.tracking-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1px solid #e5ddd3; flex-wrap: wrap; gap: 12px; }
+.tracking-number { font-size: 24px; font-weight: 600; color: var(--text-dark); letter-spacing: 1px; }
+.tracking-status { font-size: 14px; color: var(--text-light); }
+.progress-bar { display: flex; margin: 32px 0; position: relative; flex-wrap: wrap; gap: 8px; }
+.progress-bar::before { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 3px; background: var(--cream-dark); transform: translateY(-50%); }
+.progress-step { flex: 1; text-align: center; position: relative; z-index: 1; min-width: 70px; }
+.progress-dot { width: 36px; height: 36px; background: var(--cream-light); border: 2px solid #d4ccc1; border-radius: 50%; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--text-light); transition: var(--transition); box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+.progress-step.active .progress-dot { background: var(--accent); border-color: var(--accent); color: white; box-shadow: 0 0 0 4px rgba(184,168,138,0.2); }
+.progress-step.completed .progress-dot { background: var(--success); border-color: var(--success); color: white; box-shadow: 0 0 0 4px rgba(125,184,137,0.2); }
+.progress-label { font-size: 12px; color: var(--text-light); }
+.progress-step.active .progress-label, .progress-step.completed .progress-label { color: var(--text-dark); font-weight: 500; }
+.modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(58,54,48,0.4); backdrop-filter: blur(4px); z-index: 1000; align-items: center; justify-content: center; padding: 24px; }
+.modal-overlay.active { display: flex; }
+.modal { background: var(--cream-light); border-radius: var(--radius); padding: 32px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow); animation: fadeIn 0.2s ease; border: 1px solid #e5ddd3; }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+.modal-header h3 { font-size: 20px; }
+.modal-close { width: 36px; height: 36px; background: var(--cream); border: none; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--text-light); transition: var(--transition); }
+.modal-close:hover { background: var(--danger); color: white; transform: rotate(90deg); }
+.action-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+select.form-control { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238a857e' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; }
+.empty-state { text-align: center; padding: 48px 24px; color: var(--text-light); }
+.empty-state i { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+.filter-bar { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+.filter-bar select, .filter-bar input { padding: 10px 14px; border: 1px solid #e5ddd3; border-radius: 10px; font-size: 14px; background: var(--cream); color: var(--text-dark); outline: none; transition: all 0.3s ease; }
+.filter-bar select:focus, .filter-bar input:focus { border-color: var(--accent); }
+.chart-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-bottom: 24px; }
+.chart-card { background: var(--cream-light); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); border: 1px solid #e5ddd3; }
+.chart-card h3 { font-size: 16px; margin-bottom: 16px; color: var(--text-dark); }
+.bar-chart { display: flex; align-items: flex-end; gap: 16px; height: 200px; padding-top: 20px; }
+.bar-item { flex: 1; text-align: center; }
+.bar { background: var(--accent); border-radius: 8px 8px 0 0; min-height: 8px; transition: height 0.5s ease; margin: 0 auto; width: 40px; }
+.bar:hover { opacity: 0.8; }
+.bar-label { font-size: 12px; color: var(--text-light); margin-top: 8px; }
+.bar-value { font-size: 14px; font-weight: 600; color: var(--text-dark); margin-bottom: 4px; }
+.donut-chart { width: 180px; height: 180px; margin: 0 auto; position: relative; }
+.donut-chart svg { transform: rotate(-90deg); }
+.donut-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+.donut-value { font-size: 28px; font-weight: 600; color: var(--text-dark); }
+.donut-label { font-size: 12px; color: var(--text-light); }
+.cost-calculator { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+.cost-result { background: var(--cream); border-radius: 12px; padding: 24px; text-align: center; border: 1px solid #e5ddd3; }
+.cost-result .cost-value { font-size: 36px; font-weight: 600; color: var(--accent); }
+.cost-result .cost-label { font-size: 14px; color: var(--text-light); }
+.customer-card { background: var(--cream); border-radius: 12px; padding: 20px; margin-bottom: 16px; transition: var(--transition); border: 1px solid #e5ddd3; }
+.customer-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.customer-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.customer-card-header h4 { font-size: 16px; }
+.customer-card-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; font-size: 14px; }
+.customer-card-body span { color: var(--text-light); }
+.profile-header { display: flex; align-items: center; gap: 24px; margin-bottom: 32px; flex-wrap: wrap; }
+.profile-avatar { width: 80px; height: 80px; background: var(--cream-dark); border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 32px; color: var(--accent); }
+.profile-info h2 { font-size: 24px; margin-bottom: 4px; }
+.profile-info p { color: var(--text-light); }
+.profile-stats { display: flex; gap: 32px; margin-top: 8px; flex-wrap: wrap; }
+.profile-stats div { text-align: center; background: var(--cream-light); padding: 12px 16px; border-radius: 12px; border: 1px solid #e5ddd3; }
+.profile-stats strong { font-size: 20px; display: block; }
+.profile-stats span { font-size: 12px; color: var(--text-light); }
+.delivery-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.delivery-option { background: var(--cream); border-radius: 12px; padding: 20px; cursor: pointer; border: 2px solid transparent; transition: var(--transition); text-align: center; border: 1px solid #e5ddd3; }
+.delivery-option:hover, .delivery-option.selected { border-color: var(--accent); background: var(--cream-light); box-shadow: 0 4px 12px rgba(184,168,138,0.15); }
+.delivery-option i { font-size: 28px; color: var(--accent); margin-bottom: 8px; }
+.delivery-option h4 { font-size: 14px; margin-bottom: 4px; }
+.delivery-option p { font-size: 12px; color: var(--text-light); }
+.delivery-option .price { font-size: 18px; font-weight: 600; color: var(--accent); margin-top: 8px; }
+.help-section { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+.help-card { background: var(--cream); border-radius: 12px; padding: 24px; text-align: center; transition: var(--transition); border: 1px solid #e5ddd3; }
+.help-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+.help-card i { font-size: 32px; color: var(--accent); margin-bottom: 12px; }
+.help-card h4 { font-size: 16px; margin-bottom: 8px; }
+.help-card p { font-size: 14px; color: var(--text-light); }
+.settings-form { max-width: 600px; }
+.settings-form .form-group { margin-bottom: 24px; }
+.toggle-switch { position: relative; display: inline-block; width: 48px; height: 24px; }
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: var(--cream-dark); border-radius: 24px; transition: 0.3s; }
+.toggle-slider:before { content: ''; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.3s; }
+.toggle-switch input:checked + .toggle-slider { background: var(--accent); }
+.toggle-switch input:checked + .toggle-slider:before { transform: translateX(24px); }
+.setting-item { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-bottom: 1px solid #e5ddd3; flex-wrap: wrap; gap: 12px; }
+.setting-item:last-child { border-bottom: none; }
+.setting-info h4 { font-size: 15px; margin-bottom: 2px; }
+.setting-info p { font-size: 13px; color: var(--text-light); }
+.quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+.quick-action { background: var(--cream); border-radius: 12px; padding: 20px; text-align: center; cursor: pointer; transition: var(--transition); border: 1px solid #e5ddd3; }
+.quick-action:hover { background: var(--accent); color: white; transform: translateY(-3px); box-shadow: 0 6px 16px rgba(184,168,138,0.25); }
+.quick-action:hover i, .quick-action:hover p { color: white; }
+.quick-action i { font-size: 24px; color: var(--accent); margin-bottom: 8px; }
+.quick-action p { font-size: 13px; color: var(--text-dark); }
+.bulk-actions { display: flex; gap: 10px; padding: 14px; background: var(--cream); border-radius: 10px; margin-bottom: 16px; align-items: center; border: 1px solid #e5ddd3; flex-wrap: wrap; }
+.selected-row { background: rgba(184,168,138,0.08) !important; }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--text-dark); color: white; padding: 12px 20px; border-radius: 10px; font-size: 14px; box-shadow: var(--shadow); z-index: 2000; animation: slideUp 0.3s ease; display: flex; align-items: center; gap: 8px; }
+.toast.success { background: var(--success); }
+.toast.error { background: var(--danger); }
+.toast.info { background: var(--info); }
+.form-actions { display: flex; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
+.form-actions .btn { flex: 1; min-width: 120px; }
+.notification-bell { position: relative; cursor: pointer; padding: 10px; background: var(--cream-light); border-radius: 50%; border: 1px solid #e5ddd3; transition: all 0.2s ease; }
+.notification-bell:hover { background: var(--cream); transform: scale(1.05); }
+.notification-bell i { font-size: 18px; color: var(--text-dark); }
+.notification-count { position: absolute; top: 0; right: 0; width: 18px; height: 18px; background: var(--danger); color: white; border-radius: 50%; font-size: 10px; display: flex; align-items: center; justify-content: center; font-weight: 600; border: 2px solid var(--cream-light); }
+.notification-dropdown { position: absolute; top: 50px; right: 0; width: 320px; background: var(--cream-light); border-radius: var(--radius); box-shadow: var(--shadow); z-index: 1000; display: none; max-height: 400px; overflow-y: auto; border: 1px solid #e5ddd3; animation: fadeIn 0.2s ease; }
+.notification-dropdown.active { display: block; }
+.notification-item { padding: 12px 16px; border-bottom: 1px solid #e5ddd3; cursor: pointer; transition: background 0.2s ease; }
+.notification-item:hover { background: var(--cream); }
+.notification-item:last-child { border-bottom: none; }
+.notification-item .notif-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+.notification-item .notif-desc { font-size: 13px; color: var(--text-light); }
+.notification-item .notif-time { font-size: 11px; color: var(--text-light); margin-top: 4px; }
+.mobile-toggle { display: none; position: fixed; top: 16px; left: 16px; z-index: 999; width: 44px; height: 44px; background: var(--cream-light); border: 1px solid #e5ddd3; border-radius: 12px; align-items: center; justify-content: center; box-shadow: var(--shadow); cursor: pointer; font-size: 18px; color: var(--text-dark); }
+
+@media (max-width: 768px) {
+    .sidebar { position: fixed; left: -260px; top: 0; z-index: 1000; box-shadow: var(--shadow); }
+    .sidebar.mobile-active { left: 0; }
+    .main-content { margin-left: 0; padding: 20px; }
+    .mobile-toggle { display: flex !important; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .form-row { grid-template-columns: 1fr; }
+    .header { flex-direction: column; align-items: flex-start; }
+    .notification-dropdown { width: 280px; right: -60px; }
+}
+@media (max-width: 480px) {
+    .stats-grid { grid-template-columns: 1fr; }
+    .login-card { padding: 32px 24px; }
+    .delivery-options { grid-template-columns: 1fr; }
+    .quick-actions { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="login-container" id="loginPage">
+<div class="login-card">
+<div class="login-logo"><i class="fas fa-box-open"></i><h1>Kargo Takip Sistemi</h1></div>
+<form id="loginForm" onsubmit="return false;">
+<div class="form-group"><label>Rol Seçin</label><select class="form-control" id="roleSelect" required><option value="">Seçiniz</option><option value="admin">👨‍💼 Yönetici</option><option value="customer">👤 Müşteri</option></select></div>
+<div class="form-group"><label>Kullanıcı Adı</label><input type="text" class="form-control" id="username" placeholder="Kullanıcı adınızı girin" required></div>
+<div class="form-group"><label>Şifre</label><input type="password" class="form-control" id="password" placeholder="Şifrenizi girin" required></div>
+<button type="button" id="loginBtn" class="btn btn-primary"><i class="fas fa-sign-in-alt"></i> Giriş Yap</button>
+</form>
+<div style="margin-top:18px;padding:12px;background:var(--cream);border-radius:10px;font-size:12px;color:var(--text-light);border:1px solid #e5ddd3"><strong>Test Hesapları:</strong><br>👨‍💼 Admin: <b>admin</b> / 1234<br>👤 Müşteri: <b>ahmet</b> / 1234 &nbsp;|&nbsp; <b>elif</b> / 1234</div>
+</div>
+</div>
+<button class="mobile-toggle" id="mobileToggle"><i class="fas fa-bars"></i></button>
+
+<div class="dashboard" id="adminDashboard">
+<aside class="sidebar" id="adminSidebar">
+<div style="padding-bottom:24px;border-bottom:1px solid #e5ddd3;margin-bottom:24px"><div class="sidebar-logo"><i class="fas fa-box-open"></i>Kargo Sistem</div><div style="font-size:11px;font-weight:700;color:var(--accent);background:rgba(184,168,138,0.15);padding:4px 10px;border-radius:99px;display:inline-block;margin-top:8px">Yönetici Paneli</div></div>
+<nav style="flex:1">
+<div class="nav-item active" data-section="admin-overview"><i class="fas fa-chart-line"></i>Dashboard</div>
+<div class="nav-item" data-section="admin-shipments"><i class="fas fa-boxes-stacked"></i>Kargo Yönetimi</div>
+<div class="nav-item" data-section="admin-add-shipment"><i class="fas fa-plus-circle"></i>Yeni Kargo</div>
+<div class="nav-item" data-section="admin-customers"><i class="fas fa-users"></i>Müşteriler</div>
+<div class="nav-item" data-section="admin-add-customer"><i class="fas fa-user-plus"></i>Yeni Müşteri</div>
+<div class="nav-item" data-section="admin-calculator"><i class="fas fa-calculator"></i>Ücret Hesapla</div>
+<div class="nav-item" data-section="admin-map"><i class="fas fa-map-location-dot"></i>Canlı Harita</div>
+<div class="nav-item" data-section="admin-reports"><i class="fas fa-chart-pie"></i>Raporlar</div>
+<div class="nav-item" data-section="admin-settings"><i class="fas fa-gear"></i>Ayarlar</div>
+</nav>
+<div class="sidebar-footer">
+<div class="user-info"><div class="user-avatar"><i class="fas fa-user-shield"></i></div><div><div style="font-weight:600">Yönetici</div><div style="font-size:11px;color:var(--text-light)" id="adminEmail">admin@example.com</div></div></div>
+<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px" id="logoutBtn"><i class="fas fa-sign-out-alt"></i>Çıkış Yap</button>
+</div>
+</aside>
+<main class="main-content">
+<div class="header">
+<div><h2 id="adminTitle">Dashboard</h2><p id="adminSubtitle">Sisteme genel bakış</p></div>
+<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+<div class="notification-bell" id="adminNotifBell"><i class="fas fa-bell"></i><span class="notification-count" id="adminNotifCount">0</span><div class="notification-dropdown" id="adminNotifDropdown"></div></div>
+<span style="font-size:13px;color:var(--text-light);font-weight:500" id="currentDate"></span>
+</div>
+</div>
+<section class="content-section active" id="admin-overview">
+<div class="stats-grid">
+<div class="stat-card"><div class="stat-icon" style="color:var(--accent);background:rgba(184,168,138,0.15)"><i class="fas fa-box"></i></div><div class="stat-value" id="statTotal">0</div><div class="stat-label">Toplam Kargo</div></div>
+<div class="stat-card"><div class="stat-icon" style="color:var(--warning);background:rgba(232,200,122,0.15)"><i class="fas fa-clock"></i></div><div class="stat-value" id="statPending">0</div><div class="stat-label">Bekleyen</div></div>
+<div class="stat-card"><div class="stat-icon" style="color:var(--info);background:rgba(139,172,196,0.15)"><i class="fas fa-truck-fast"></i></div><div class="stat-value" id="statInTransit">0</div><div class="stat-label">Yolda</div></div>
+<div class="stat-card"><div class="stat-icon" style="color:var(--success);background:rgba(125,184,137,0.15)"><i class="fas fa-circle-check"></i></div><div class="stat-value" id="statDelivered">0</div><div class="stat-label">Teslim Edilen</div></div>
+<div class="stat-card"><div class="stat-icon" style="color:var(--danger);background:rgba(196,139,139,0.15)"><i class="fas fa-users"></i></div><div class="stat-value" id="statCustomers">0</div><div class="stat-label">Müşteriler</div></div>
+</div>
+<div class="card"><div class="card-header"><h3>⚡ Hızlı Erişim</h3></div><div class="quick-actions"><div class="quick-action" onclick="document.querySelector('[data-section=admin-add-shipment]').click()"><i class="fas fa-plus-circle"></i><p>Yeni Kargo</p></div><div class="quick-action" onclick="document.querySelector('[data-section=admin-map]').click()"><i class="fas fa-map"></i><p>Canlı Harita</p></div><div class="quick-action" onclick="document.querySelector('[data-section=admin-reports]').click()"><i class="fas fa-chart-pie"></i><p>Raporlar</p></div><div class="quick-action" onclick="document.querySelector('[data-section=admin-calculator]').click()"><i class="fas fa-calculator"></i><p>Ücret Hesapla</p></div></div></div>
+<div class="card" style="margin-top:24px"><div class="card-header"><h3>📋 Son Kargo Hareketleri</h3><div class="action-buttons"><button class="btn btn-secondary btn-sm" onclick="exportTable('recentShipments')"><i class="fas fa-download"></i>Dışa Aktar</button></div></div><div class="table-container"><table><thead><tr><th>Kargo No</th><th>Müşteri</th><th>Durum</th><th>Tarih</th></tr></thead><tbody id="recentShipments"></tbody></table></div></div>
+<div class="chart-container"><div class="chart-card"><h3>📊 Aylık Kargo Dağılımı</h3><div class="bar-chart" id="monthlyChart"></div></div><div class="chart-card"><h3>🥧 Durum Dağılımı</h3><div class="donut-chart" id="statusChart"></div></div></div>
+</section>
+<section class="content-section" id="admin-shipments">
+<div class="card"><div class="card-header"><h3>Tüm Kargolar</h3><div class="action-buttons"><button class="btn btn-info btn-sm" onclick="exportShipments()"><i class="fas fa-file-export"></i>CSV</button><button class="btn btn-secondary btn-sm" onclick="window.print()"><i class="fas fa-print"></i>Yazdır</button></div></div><div class="filter-bar"><div class="search-box" style="flex:1"><i class="fas fa-search"></i><input type="text" id="adminSearch" placeholder="Kargo no, müşteri adı..."></div><select id="statusFilter"><option value="">Tüm Durumlar</option><option value="Alındı">Alındı</option><option value="Yola Çıktı">Yola Çıktı</option><option value="Dağıtımda">Dağıtımda</option><option value="Teslim Edildi">Teslim Edildi</option></select><button class="btn btn-secondary btn-sm" onclick="clearFilters()"><i class="fas fa-rotate-left"></i>Temizle</button></div><div class="bulk-actions" id="bulkActions" style="display:none"><span id="selectedCount">0 seçili</span><button class="btn btn-success btn-sm" onclick="bulkUpdateStatus('Teslim Edildi')"><i class="fas fa-check"></i>Toplu Teslim</button><button class="btn btn-danger btn-sm" onclick="bulkDelete()"><i class="fas fa-trash"></i>Toplu Sil</button></div><div class="table-container"><table><thead><tr><th><input type="checkbox" id="selectAll"></th><th>Kargo No</th><th>Müşteri</th><th>Gönderen</th><th>Alıcı</th><th>Ağırlık</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody id="allShipments"></tbody></table></div></div>
+</section>
+<section class="content-section" id="admin-add-shipment"><div class="card"><div class="card-header"><h3>Yeni Kargo Kaydı</h3></div><form id="newShipmentForm"><div class="form-row"><div class="form-group"><label>Müşteri</label><select class="form-control" id="shipmentCustomer" required></select></div><div class="form-group"><label>Ağırlık (kg)</label><input type="number" class="form-control" id="shipmentWeight" placeholder="0.0" step="0.1" required></div></div><div class="form-row"><div class="form-group"><label>Gönderen Adres</label><input type="text" class="form-control" id="senderAddress" required></div><div class="form-group"><label>Alıcı Adres</label><input type="text" class="form-control" id="receiverAddress" required></div></div><div class="form-row"><div class="form-group"><label>Gönderen Telefon</label><input type="text" class="form-control" id="senderPhone" required></div><div class="form-group"><label>Alıcı Telefon</label><input type="text" class="form-control" id="receiverPhone" required></div></div><div class="form-group"><label>Teslimat Tipi</label><select class="form-control" id="deliveryType"><option value="standard">Standart (3-5 gün)</option><option value="express">Hızlı (1-2 gün)</option><option value="sameDay">Aynı Gün</option></select></div><div class="form-group"><label>Not</label><textarea class="form-control" id="shipmentNote" rows="2" placeholder="Varsa not..."></textarea></div><div class="form-actions"><button type="submit" class="btn btn-primary">Oluştur</button><button type="reset" class="btn btn-secondary">Temizle</button></div></form></div></section>
+<section class="content-section" id="admin-customers"><div class="card"><div class="card-header"><h3>Müşteriler</h3><div class="search-box" style="max-width:280px"><i class="fas fa-search"></i><input type="text" id="customerSearch" placeholder="Müşteri ara..."></div></div><div id="customersList"></div></div></section>
+<section class="content-section" id="admin-add-customer"><div class="card"><div class="card-header"><h3>Yeni Müşteri Kaydı</h3></div><form id="newCustomerForm"><div class="form-row"><div class="form-group"><label>Ad Soyad</label><input type="text" class="form-control" id="customerName" required></div><div class="form-group"><label>E-posta</label><input type="email" class="form-control" id="customerEmail" required></div></div><div class="form-row"><div class="form-group"><label>Telefon</label><input type="text" class="form-control" id="customerPhone" required></div><div class="form-group"><label>Şifre</label><input type="password" class="form-control" id="customerPassword" required></div></div><div class="form-group"><label>Adres</label><textarea class="form-control" id="customerAddress" rows="3"></textarea></div><div class="form-actions"><button type="submit" class="btn btn-primary">Müşteri Ekle</button><button type="reset" class="btn btn-secondary">Temizle</button></div></form></div></section>
+<section class="content-section" id="admin-map">
+  <div class="card">
+    <div class="card-header"><h3><i class="fas fa-map-location-dot"></i> Canlı Kargo Haritası</h3><button class="btn btn-secondary btn-sm" onclick="resetMap()"><i class="fas fa-sync-alt"></i> Yenile</button></div>
+    <div style="height: 450px; border-radius: 12px; overflow: hidden; border: 1px solid #e5ddd3;" id="adminMapContainer"></div>
+    <p style="font-size:13px; color:var(--text-light); margin-top:8px; text-align:center;">Harita üzerinde kargo konumları işaretlenmiştir. İşaretçilere tıklayarak detay görebilirsiniz.</p>
+  </div>
+</section>
+<section class="content-section" id="admin-calculator"><div class="card"><div class="card-header"><h3>Kargo Ücret Hesaplama</h3></div><div class="cost-calculator"><div class="form-group"><label>Ağırlık (kg)</label><input type="number" class="form-control" id="calcWeight" placeholder="0.0" step="0.1" oninput="calculateCost()"></div><div class="form-group"><label>Mesafe</label><select class="form-control" id="calcDistance" onchange="calculateCost()"><option value="city">Şehir İçi</option><option value="intercity">Şehirler Arası</option><option value="international">Uluslararası</option></select></div><div class="form-group"><label>Teslimat Tipi</label><select class="form-control" id="calcDeliveryType" onchange="calculateCost()"><option value="standard">Standart</option><option value="express">Hızlı</option><option value="sameDay">Aynı Gün</option></select></div></div><div class="cost-result" id="costResult" style="display:none"><div class="cost-label">Tahmini Ücret</div><div class="cost-value" id="calculatedCost">₺0</div><div class="cost-label" id="costBreakdown"></div></div></div></section>
+<section class="content-section" id="admin-reports"><div class="stats-grid"><div class="stat-card"><div class="stat-icon" style="color:var(--success);background:rgba(125,184,137,0.15)"><i class="fas fa-arrow-trend-up"></i></div><div class="stat-value" id="reportGrowth">+12%</div><div class="stat-label">Büyüme</div></div><div class="stat-card"><div class="stat-icon" style="color:var(--accent);background:rgba(184,168,138,0.15)"><i class="fas fa-weight-hanging"></i></div><div class="stat-value" id="reportAvgWeight">0</div><div class="stat-label">Ort. Ağırlık</div></div><div class="stat-card"><div class="stat-icon" style="color:var(--info);background:rgba(139,172,196,0.15)"><i class="fas fa-truck-fast"></i></div><div class="stat-value" id="reportAvgTime">2.5</div><div class="stat-label">Ort. Teslimat (gün)</div></div><div class="stat-card"><div class="stat-icon" style="color:var(--warning);background:rgba(232,200,122,0.15)"><i class="fas fa-turkish-lira-sign"></i></div><div class="stat-value" id="reportRevenue">₺0</div><div class="stat-label">Gelir</div></div></div><div class="chart-container"><div class="chart-card"><h3>📊 Aylık Kargo Sayısı</h3><div class="bar-chart" id="reportChart"></div></div><div class="chart-card"><h3>👥 En Aktif Müşteriler</h3><div id="topCustomers"></div></div></div></section>
+<section class="content-section" id="admin-settings"><div class="card"><h3 style="margin-bottom:24px">Genel Ayarlar</h3><div class="setting-item"><div class="setting-info"><h4>E-posta Bildirimleri</h4><p>Kargo durumu değişikliklerinde e-posta gönder</p></div><label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label></div><div class="setting-item"><div class="setting-info"><h4>SMS Bildirimleri</h4><p>Kargo durumu değişikliklerinde SMS gönder</p></div><label class="toggle-switch"><input type="checkbox"><span class="toggle-slider"></span></label></div><div class="setting-item"><div class="setting-info"><h4>Otomatik Teslimat</h4><p>3 gün sonra otomatik teslim et</p></div><label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label></div><div class="setting-item"><div class="setting-info"><h4>İki Faktörlü Doğrulama</h4><p>Güvenlik için ek doğrulama katmanı</p></div><label class="toggle-switch"><input type="checkbox"><span class="toggle-slider"></span></label></div></div><div class="card"><h3 style="margin-bottom:24px">Şifre Değiştir</h3><form id="changePasswordForm" class="settings-form"><div class="form-group"><label>Mevcut Şifre</label><input type="password" class="form-control" required></div><div class="form-group"><label>Yeni Şifre</label><input type="password" class="form-control" required></div><div class="form-group"><label>Yeni Şifre (Tekrar)</label><input type="password" class="form-control" required></div><button type="submit" class="btn btn-primary">Şifreyi Güncelle</button></form></div></section>
+</main>
+</div>
+
+<div class="dashboard" id="customerDashboard">
+<aside class="sidebar" id="customerSidebar">
+<div style="padding-bottom:24px;border-bottom:1px solid #e5ddd3;margin-bottom:24px"><div class="sidebar-logo"><i class="fas fa-box-open"></i>Kargo Sistem</div><div style="font-size:11px;font-weight:700;color:var(--accent);background:rgba(184,168,138,0.15);padding:4px 10px;border-radius:99px;display:inline-block;margin-top:8px">Müşteri Paneli</div></div>
+<nav style="flex:1">
+<div class="nav-item active" data-section="customer-overview"><i class="fas fa-chart-line"></i>Dashboard</div>
+<div class="nav-item" data-section="customer-tracking"><i class="fas fa-magnifying-glass-location"></i>Kargo Takip</div>
+<div class="nav-item" data-section="customer-logs"><i class="fas fa-clock-rotate-left"></i>Geçmiş Hareketler</div>
+<div class="nav-item" data-section="customer-new"><i class="fas fa-plus-circle"></i>Yeni Gönderi</div>
+<div class="nav-item" data-section="customer-profile"><i class="fas fa-user"></i>Profilim</div>
+<div class="nav-item" data-section="customer-help"><i class="fas fa-circle-question"></i>Yardım</div>
+</nav>
+<div class="sidebar-footer">
+<div class="user-info"><div class="user-avatar"><i class="fas fa-user"></i></div><div><div style="font-weight:600" id="customerDisplayName">Müşteri</div><div style="font-size:11px;color:var(--text-light)" id="customerDisplayEmail">email@example.com</div></div></div>
+<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px" id="customerLogoutBtn"><i class="fas fa-sign-out-alt"></i>Çıkış Yap</button>
+</div>
+</aside>
+<main class="main-content">
+<div class="header">
+<div><h2 id="customerTitle">Dashboard</h2><p id="customerSubtitle">Hesap özeti</p></div>
+<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+<div class="notification-bell" id="customerNotifBell"><i class="fas fa-bell"></i><span class="notification-count" id="customerNotifCount">0</span><div class="notification-dropdown" id="customerNotifDropdown"></div></div>
+<span style="font-size:13px;color:var(--text-light);font-weight:500" id="customerCurrentDate"></span>
+</div>
+</div>
+<section class="content-section active" id="customer-overview">
+<div class="stats-grid"><div class="stat-card"><div class="stat-icon" style="color:var(--accent);background:rgba(184,168,138,0.15)"><i class="fas fa-box"></i></div><div class="stat-value" id="custStatTotal">0</div><div class="stat-label">Toplam Gönderim</div></div><div class="stat-card"><div class="stat-icon" style="color:var(--warning);background:rgba(232,200,122,0.15)"><i class="fas fa-clock"></i></div><div class="stat-value" id="custStatPending">0</div><div class="stat-label">Bekleyen</div></div><div class="stat-card"><div class="stat-icon" style="color:var(--success);background:rgba(125,184,137,0.15)"><i class="fas fa-circle-check"></i></div><div class="stat-value" id="custStatDelivered">0</div><div class="stat-label">Teslim Edilen</div></div><div class="stat-card"><div class="stat-icon" style="color:var(--info);background:rgba(139,172,196,0.15)"><i class="fas fa-weight-hanging"></i></div><div class="stat-value" id="custStatWeight">0</div><div class="stat-label">Toplam Ağırlık (kg)</div></div></div>
+<div class="card"><div class="card-header"><h3>Aktif Kargolarım</h3></div><div class="table-container"><table><thead><tr><th>Kargo No</th><th>Alıcı</th><th>Durum</th><th>Ağırlık</th><th>Tarih</th><th>İşlem</th></tr></thead><tbody id="custActiveShipments"></tbody></table></div></div></section>
+<section class="content-section" id="customer-tracking">
+<div class="card">
+<div class="card-header"><h3>Kargo Takip</h3></div>
+<div class="search-box"><i class="fas fa-search"></i><input type="text" id="trackingInput" placeholder="Kargo takip numarasını girin..."></div>
+<div style="margin-top:12px"><button class="btn btn-primary" id="trackBtn" style="width:auto"><i class="fas fa-location-dot"></i>Takip Et</button><button class="btn btn-secondary" style="width:auto;margin-left:8px" onclick="document.getElementById('trackingInput').value=''"><i class="fas fa-rotate-left"></i>Temizle</button></div>
+<div class="tracking-result" id="trackingResult" style="display:none">
+<div class="tracking-header"><div><div class="tracking-number" id="trackingNumber"></div><div class="tracking-status" id="trackingStatus"></div></div><div class="action-buttons"><button class="btn btn-secondary btn-sm" onclick="copyTrackingNumber()"><i class="fas fa-copy"></i>Kopyala</button></div></div>
+<div class="progress-bar"><div class="progress-step" id="step-alindi"><div class="progress-dot"><i class="fas fa-box"></i></div><div class="progress-label">Alındı</div></div><div class="progress-step" id="step-yolda"><div class="progress-dot"><i class="fas fa-truck"></i></div><div class="progress-label">Yola Çıktı</div></div><div class="progress-step" id="step-dagitimda"><div class="progress-dot"><i class="fas fa-dolly"></i></div><div class="progress-label">Dağıtımda</div></div><div class="progress-step" id="step-teslim"><div class="progress-dot"><i class="fas fa-check"></i></div><div class="progress-label">Teslim Edildi</div></div></div>
+<div class="card" style="margin-top:20px"><h3 style="margin-bottom:12px">Detaylar</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;font-size:14px"><div><span style="color:var(--text-light)">Gönderen:</span><div id="trackingSender" style="font-weight:500"></div></div><div><span style="color:var(--text-light)">Alıcı:</span><div id="trackingReceiver" style="font-weight:500"></div></div><div><span style="color:var(--text-light)">Ağırlık:</span><div id="trackingWeight" style="font-weight:500"></div></div><div><span style="color:var(--text-light)">Tarih:</span><div id="trackingDate" style="font-weight:500"></div></div></div></div>
+<div class="card" style="margin-top:16px"><h3 style="margin-bottom:12px">Konum Haritası</h3>
+  <div style="height: 300px; border-radius: 12px; overflow: hidden; border: 1px solid #e5ddd3;" id="customerMapContainer"></div>
+  <p style="font-size:12px; color:var(--text-light); margin-top:6px">Kargonuzun son bildirdiği konum aşağıda gösterilmektedir.</p>
+</div>
+<div class="card" style="margin-top:16px"><h3 style="margin-bottom:12px">Hareket Geçmişi</h3><div id="trackingTimeline"></div></div>
+</div>
+</div>
+</section>
+<section class="content-section" id="customer-logs"><div class="card"><div class="card-header"><h3>Kargo Geçmişi</h3><div class="filter-bar" style="margin:0"><select id="customerLogFilter"><option value="">Tüm Kargolar</option></select></div></div><div id="logsList"></div></div></section>
+<section class="content-section" id="customer-new"><div class="card"><div class="card-header"><h3>Yeni Gönderi Talebi</h3></div><div class="form-group"><label>Teslimat Tipi</label><div class="delivery-options"><div class="delivery-option selected" onclick="selectDelivery(this,'standard')"><i class="fas fa-box"></i><h4>Standart</h4><p>3-5 gün</p><div class="price">₺25/kg</div></div><div class="delivery-option" onclick="selectDelivery(this,'express')"><i class="fas fa-shipping-fast"></i><h4>Hızlı</h4><p>1-2 gün</p><div class="price">₺45/kg</div></div><div class="delivery-option" onclick="selectDelivery(this,'sameDay')"><i class="fas fa-bolt"></i><h4>Aynı Gün</h4><p>Gün içinde</p><div class="price">₺75/kg</div></div></div></div><form id="newCourierRequestForm"><input type="hidden" id="selectedDeliveryType" value="standard"><div class="form-row"><div class="form-group"><label>Alıcı Ad</label><input type="text" class="form-control" id="courierReceiverName" required></div><div class="form-group"><label>Telefon</label><input type="text" class="form-control" id="courierPhone" required></div></div><div class="form-row"><div class="form-group"><label>Gönderen Adres</label><input type="text" class="form-control" id="courierSenderAddress" required></div><div class="form-group"><label>Alıcı Adres</label><input type="text" class="form-control" id="courierReceiverAddress" required></div></div><div class="form-group"><label>Ağırlık (kg)</label><input type="number" class="form-control" id="courierWeight" step="0.1" required></div><div class="form-group"><label>Talimatlar</label><textarea class="form-control" id="courierNote" rows="2" placeholder="Notlar..."></textarea></div><div class="form-actions"><button type="submit" class="btn btn-primary">Talep Gönder</button><button type="reset" class="btn btn-secondary">Temizle</button></div></form></div></section>
+<section class="content-section" id="customer-profile"><div class="card"><div class="profile-header"><div class="profile-avatar"><i class="fas fa-user"></i></div><div class="profile-info"><h2 id="profileName">Müşteri</h2><p id="profileEmail">email@example.com</p><div class="profile-stats"><div><strong id="profileShipments">0</strong><span>Gönderi</span></div><div><strong id="profileDelivered">0</strong><span>Teslim</span></div></div></div></div></div><div class="card"><h3 style="margin-bottom:20px">Profil Bilgileri</h3><form id="profileForm"><div class="form-row"><div class="form-group"><label>Ad Soyad</label><input type="text" class="form-control" id="editProfileName" required></div><div class="form-group"><label>E-posta</label><input type="email" class="form-control" id="editProfileEmail" required></div></div><div class="form-row"><div class="form-group"><label>Telefon</label><input type="text" class="form-control" id="editProfilePhone" required></div><div class="form-group"><label>Adres</label><input type="text" class="form-control" id="editProfileAddress"></div></div><div class="form-actions"><button type="submit" class="btn btn-primary">Kaydet</button><button type="button" class="btn btn-secondary" onclick="loadProfile()">İptal</button></div></form></div></section>
+<section class="content-section" id="customer-help"><div class="help-section"><div class="help-card"><i class="fas fa-truck"></i><h4>Kargo Takibi</h4><p>Kargo takip numaranızı girerek kargonuzun durumunu anlık olarak takip edebilirsiniz.</p></div><div class="help-card"><i class="fas fa-clock"></i><h4>Teslimat Süreleri</h4><p>Standart: 3-5 gün, Hızlı: 1-2 gün, Aynı Gün: Gün içinde teslim edilir.</p></div><div class="help-card"><i class="fas fa-phone"></i><h4>İletişim</h4><p>0850 123 45 67 veya info@cargosistem.com.tr</p></div></div></section>
+</main>
+</div>
+
+<div class="modal-overlay" id="updateModal"><div class="modal"><div class="modal-header"><h3>Durum Güncelle</h3><button class="modal-close" id="closeModal"><i class="fas fa-times"></i></button></div><form id="updateForm"><div class="form-group"><label>Kargo No</label><input type="text" class="form-control" id="updateId" readonly></div><div class="form-group"><label>Mevcut Durum</label><div id="currentStatusDisplay"></div></div><div class="form-group"><label>Yeni Durum</label><select class="form-control" id="newStatus" required><option value="Alındı">Alındı</option><option value="Yola Çıktı">Yola Çıktı</option><option value="Dağıtımda">Dağıtımda</option><option value="Teslim Edildi">Teslim Edildi</option></select></div><div class="form-actions"><button type="submit" class="btn btn-primary">Güncelle</button><button type="button" class="btn btn-secondary" id="cancelModal">İptal</button></div></form></div></div>
+<div class="modal-overlay" id="logModal"><div class="modal"><div class="modal-header"><h3>Kargo Logları</h3><button class="modal-close" id="closeLogModal"><i class="fas fa-times"></i></button></div><div id="logModalContent"></div></div></div>
+
+<script>
+const mockCustomers = [
+  { id: 1, name: 'Ahmet Yılmaz', email: 'ahmet@example.com', phone: '5321234567', password: '1234', username: 'ahmet', address: 'İstanbul, Kadıköy' },
+  { id: 2, name: 'Elif Kaya', email: 'elif@example.com', phone: '5449876543', password: '1234', username: 'elif', address: 'Ankara, Çankaya' },
+  { id: 3, name: 'Mehmet Demir', email: 'mehmet@example.com', phone: '5553344556', password: '1234', username: 'mehmet', address: 'İzmir, Bornova' },
+  { id: 4, name: 'Zeynep Çelik', email: 'zeynep@example.com', phone: '5332211009', password: '1234', username: 'zeynep', address: 'Bursa, Nilüfer' }
+];
+const statusOrder = ['Alındı', 'Yola Çıktı', 'Dağıtımda', 'Teslim Edildi'];
+const statusBadgeMap = {'Alındı':'alindi','Yola Çıktı':'yolda','Dağıtımda':'dagitimda','Teslim Edildi':'teslim'};
+const notifications = [{title:'Yeni Kargo',desc:'KRG-2024005 teslim edildi',time:'2 saat önce',read:false},{title:'Güncelleme',desc:'KRG-2024003 yola çıktı',time:'5 saat önce',read:false},{title:'Yeni Müşteri',desc:'Ahmet Yılmaz eklendi',time:'1 gün önce',read:true}];
+const mockShipments = [
+  {id:'KRG-2024001',customerId:1,sender:'Ahmet Yılmaz',senderAddress:'İstanbul, Kadıköy',senderPhone:'5321234567',receiver:'Ali Veli',receiverAddress:'Ankara, Keçiören',receiverPhone:'5339988776',status:'Teslim Edildi',weight:2.5,note:'Kırılacak eşya',createdAt:'2024-01-15',lat:39.9334,lng:32.8597,logs:[{date:'2024-01-15 09:00',message:'Kargo alındı',status:'Alındı'},{date:'2024-01-15 14:30',message:'Yola çıktı',status:'Yola Çıktı'},{date:'2024-01-16 10:15',message:'Dağıtımda',status:'Dağıtımda'},{date:'2024-01-16 13:45',message:'Teslim edildi',status:'Teslim Edildi'}]},
+  {id:'KRG-2024002',customerId:2,sender:'Elif Kaya',senderAddress:'Ankara, Çankaya',senderPhone:'5449876543',receiver:'Fatma Şahin',receiverAddress:'İzmir, Konak',receiverPhone:'5334455667',status:'Dağıtımda',weight:1.2,note:'',createdAt:'2024-01-18',lat:38.4192,lng:27.1287,logs:[{date:'2024-01-18 11:20',message:'Kargo alındı',status:'Alındı'},{date:'2024-01-18 16:45',message:'Yola çıktı',status:'Yola Çıktı'},{date:'2024-01-19 09:30',message:'Dağıtımda',status:'Dağıtımda'}]},
+  {id:'KRG-2024003',customerId:1,sender:'Ahmet Yılmaz',senderAddress:'İstanbul, Kadıköy',senderPhone:'5321234567',receiver:'Hasan Öztürk',receiverAddress:'Bursa, Osmangazi',receiverPhone:'5445566778',status:'Yola Çıktı',weight:5.0,note:'Acil teslimat',createdAt:'2024-01-20',lat:40.1885,lng:29.0610,logs:[{date:'2024-01-20 10:00',message:'Kargo alındı',status:'Alındı'},{date:'2024-01-20 15:30',message:'Yola çıktı',status:'Yola Çıktı'}]},
+  {id:'KRG-2024004',customerId:3,sender:'Mehmet Demir',senderAddress:'İzmir, Bornova',senderPhone:'5553344556',receiver:'Ayşe Yıldız',receiverAddress:'Antalya, Muratpaşa',receiverPhone:'5336677889',status:'Alındı',weight:3.7,note:'',createdAt:'2024-01-21',lat:36.8969,lng:30.7133,logs:[{date:'2024-01-21 08:15',message:'Kargo alındı',status:'Alındı'}]},
+  {id:'KRG-2024005',customerId:4,sender:'Zeynep Çelik',senderAddress:'Bursa, Nilüfer',senderPhone:'5332211009',receiver:'Kemal Arslan',receiverAddress:'İstanbul, Beşiktaş',receiverPhone:'5448899001',status:'Teslim Edildi',weight:0.8,note:'Belge paketi',createdAt:'2024-01-19',lat:41.0422,lng:29.0078,logs:[{date:'2024-01-19 09:00',message:'Kargo alındı',status:'Alındı'},{date:'2024-01-19 12:00',message:'Yola çıktı',status:'Yola Çıktı'},{date:'2024-01-20 10:00',message:'Dağıtımda',status:'Dağıtımda'},{date:'2024-01-20 14:30',message:'Teslim edildi',status:'Teslim Edildi'}]}
+];
+const faqData = [{q:'Kargo takip numarası nedir?',a:'Kargonuzun durumunu takip etmek için kullanılan benzersiz numaradır.'},{q:'Teslimat süresi ne kadar?',a:'Standart: 3-5 gün, Hızlı: 1-2 gün, Aynı Gün: Gün içinde.'},{q:'Kargomu nasıl iptal edebilirim?',a:'Teslim edilmeden önce iptal talebi oluşturabilirsiniz.'},{q:'Hangi ödeme yöntemleri var?',a:'Nakit, kredi kartı, banka havalesi ve kapıda ödeme.'}];
+
+let currentUser = null, currentRole = null, selectedShipmentIds = [];
+let adminMapInstance = null;
+let customerMapInstance = null;
+
+function showToast(message, type='success') { const t=document.createElement('div'); t.className=`toast ${type}`; const i=type==='success'?'check':type==='error'?'xmark':'info'; t.innerHTML=`<i class="fas fa-${i}"></i> ${message}`; document.body.appendChild(t); setTimeout(()=>t.remove(),3000); }
+function generateId() { return `KRG-${new Date().getFullYear()}${String(mockShipments.length+1).padStart(4,'0')}`; }
+function formatDate(dateStr) { return new Date(dateStr).toLocaleDateString('tr-TR'); }
+function getBadgeClass(status) { return statusBadgeMap[status]||'alindi'; }
+
+document.getElementById('loginBtn').addEventListener('click', handleLogin);
+function handleLogin() {
+  const role = document.getElementById('roleSelect').value; const u = document.getElementById('username').value.trim().toLowerCase(); const p = document.getElementById('password').value;
+  if(!role||!u||!p) { showToast('Lütfen tüm alanları doldurun','error'); return; }
+  if(role==='admin') { if(u==='admin'&&p==='1234') { currentUser={name:'Admin',email:'admin@example.com',role:'admin'}; currentRole='admin'; showDashboard('admin'); showToast('Admin girişi başarılı'); } else showToast('Geçersiz yönetici bilgileri','error'); }
+  else if(role==='customer') { const c=mockCustomers.find(x=>(x.username===u||x.email===u)&&x.password===p); if(c) { currentUser={...c,role:'customer'}; currentRole='customer'; showDashboard('customer'); showToast('Hoş geldiniz, '+c.name); } else showToast('Geçersiz müşteri bilgileri','error'); }
+}
+
+function showDashboard(role) { document.getElementById('loginPage').style.display='none'; if(role==='admin'){document.getElementById('adminDashboard').classList.add('active');updateAdminDashboard();setupNotifications('admin');} else {document.getElementById('customerDashboard').classList.add('active');document.getElementById('customerDisplayName').textContent=currentUser.name;document.getElementById('customerDisplayEmail').textContent=currentUser.email;updateCustomerDashboard();setupNotifications('customer');} updateDate(); }
+function updateDate() { const d=new Date().toLocaleDateString('tr-TR',{weekday:'long',year:'numeric',month:'long',day:'numeric'}); ['currentDate','customerCurrentDate'].forEach(i=>{if(document.getElementById(i))document.getElementById(i).textContent=d;}); }
+['logoutBtn','customerLogoutBtn'].forEach(i=>document.getElementById(i)?.addEventListener('click',()=>{currentUser=null;currentRole=null;document.getElementById('adminDashboard').classList.remove('active');document.getElementById('customerDashboard').classList.remove('active');document.getElementById('loginPage').style.display='flex';document.getElementById('loginForm').reset();showToast('Çıkış yapıldı','info');}));
+
+document.querySelectorAll('.nav-item').forEach(item=>{ item.addEventListener('click',function(){ const sidebar=this.closest('.sidebar'); sidebar.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active')); this.classList.add('active'); const section=this.dataset.section; const dashboard=this.closest('.dashboard'); dashboard.querySelectorAll('.content-section').forEach(s=>s.classList.remove('active')); document.getElementById(section).classList.add('active'); const titles={'admin-overview':['Dashboard','Sisteme genel bakış'],'admin-shipments':['Kargo Yönetimi','Tüm kargoları yönetin'],'admin-add-shipment':['Yeni Kargo','Kargo kaydı oluşturun'],'admin-customers':['Müşteriler','Müşteri listesi'],'admin-add-customer':['Yeni Müşteri','Müşteri kaydı oluşturun'],'admin-calculator':['Ücret Hesaplama','Kargo ücreti hesaplayın'],'admin-map':['Canlı Harita','Kargo konumlarını görüntüleyin'],'admin-reports':['Raporlar','Detaylı analizler'],'admin-settings':['Ayarlar','Sistem yapılandırması'],'customer-overview':['Dashboard','Hesap özeti'],'customer-tracking':['Kargo Takip','Kargo durumunu sorgula'],'customer-logs':['Hareketler','Tüm kargo hareketleri'],'customer-new':['Yeni Gönderi','Gönderi talebi oluşturun'],'customer-profile':['Profil','Hesap bilgilerinizi yönetin'],'customer-help':['Yardım','Destek ve SSS']}; const[t,s]=titles[section]||['','']; if(dashboard.querySelector('.header h2'))dashboard.querySelector('.header h2').textContent=t; if(dashboard.querySelector('.header p'))dashboard.querySelector('.header p').textContent=s; sidebar.classList.remove('mobile-active'); if(section==='admin-shipments')renderAllShipments(); if(section==='admin-map')initAdminMap(); }); });
+document.getElementById('mobileToggle').addEventListener('click',()=>{ const sb=currentRole==='admin'?document.getElementById('adminSidebar'):document.getElementById('customerSidebar'); sb.classList.toggle('mobile-active'); });
+
+function setupNotifications(type) { const b=document.getElementById(type+'NotifBell'); const dr=document.getElementById(type+'NotifDropdown'); const c=document.getElementById(type+'NotifCount'); const un=notifications.filter(n=>!n.read).length; c.textContent=un; dr.innerHTML=notifications.map((n,i)=>`<div class="notification-item" onclick="readNotification(${i})"><div class="notif-title">${n.title}</div><div class="notif-desc">${n.desc}</div><div class="notif-time">${n.time}</div></div>`).join(''); b.addEventListener('click',e=>{e.stopPropagation();dr.classList.toggle('active');}); document.addEventListener('click',()=>dr.classList.remove('active')); }
+window.readNotification=function(i) { notifications[i].read=true; document.getElementById(currentRole+'NotifCount').textContent=notifications.filter(n=>!n.read).length; setupNotifications(currentRole); showToast('Bildirim okundu','info'); };
+
+function updateAdminDashboard() { const t=mockShipments.length; document.getElementById('statTotal').textContent=t; document.getElementById('statPending').textContent=mockShipments.filter(s=>s.status==='Alındı').length; document.getElementById('statInTransit').textContent=mockShipments.filter(s=>s.status==='Yola Çıktı'||s.status==='Dağıtımda').length; document.getElementById('statDelivered').textContent=mockShipments.filter(s=>s.status==='Teslim Edildi').length; document.getElementById('statCustomers').textContent=mockCustomers.length; document.getElementById('recentShipments').innerHTML=mockShipments.slice(-5).reverse().map(s=>{const c=mockCustomers.find(x=>x.id===s.customerId);return `<tr><td><strong>${s.id}</strong></td><td>${c?c.name:'-'}</td><td><span class="badge badge-${getBadgeClass(s.status)}">${s.status}</span></td><td>${formatDate(s.createdAt)}</td></tr>`;}).join(''); renderAllShipments(); populateCustomerSelect(); renderCustomers(); renderCharts(); renderReports(); }
+function renderCharts() { const m=['Oca','Şub','Mar','Nis','May','Haz'], v=[8,12,15,10,18,14], mx=Math.max(...v); document.getElementById('monthlyChart').innerHTML=m.map((x,i)=>`<div class="bar-item"><div class="bar-value">${v[i]}</div><div class="bar" style="height:${(v[i]/mx)*160}px"></div><div class="bar-label">${x}</div></div>`).join(''); const t=mockShipments.length, cnt=['Alındı','Yola Çıktı','Dağıtımda','Teslim Edildi'].map(st=>mockShipments.filter(s=>s.status===st).length), cl=['#e8c87a','#8bacc4','#a676ba','#6aab7a'], st=['Alındı','Yola Çıktı','Dağıtımda','Teslim Edildi'], r=80, c=2*Math.PI*r; let o=0,ci='',le=''; cnt.forEach((x,i)=>{const p=t>0?x/t:0,d=p*c,of=-o*c; ci+=`<circle cx="90" cy="90" r="${r}" fill="none" stroke="${cl[i]}" stroke-width="20" stroke-dasharray="${d} ${c-d}" stroke-dashoffset="${of}"/>`; o+=p; if(x>0)le+=`<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px"><div style="width:12px;height:12px;background:${cl[i]};border-radius:3px"></div>${st[i]}: ${x}</div>`;}); document.getElementById('statusChart').innerHTML=`<svg width="180" height="180" viewBox="0 0 180 180">${ci}</svg><div class="donut-center"><div class="donut-value">${t}</div><div class="donut-label">Toplam</div></div><div style="margin-top:16px">${le}</div>`; }
+function renderReports() { const aw=mockShipments.length>0?mockShipments.reduce((a,s)=>a+s.weight,0)/mockShipments.length:0; document.getElementById('reportAvgWeight').textContent=aw.toFixed(1); const dl=mockShipments.filter(s=>s.status==='Teslim Edildi').length; document.getElementById('reportRevenue').textContent='₺'+(dl*45); const m=['Oca','Şub','Mar','Nis','May','Haz'], v=[8,12,15,10,18,14], mx=Math.max(...v); document.getElementById('reportChart').innerHTML=m.map((x,i)=>`<div class="bar-item"><div class="bar-value">${v[i]}</div><div class="bar" style="height:${(v[i]/mx)*160}px;background:var(--info)"></div><div class="bar-label">${x}</div></div>`).join(''); const cc=mockCustomers.map(c=>({...c,count:mockShipments.filter(s=>s.customerId===c.id).length})).sort((a,b)=>b.count-a.count); document.getElementById('topCustomers').innerHTML=cc.slice(0,4).map((c,i)=>`<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--cream-dark)"><div style="width:32px;height:32px;background:var(--cream-dark);border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--accent)">${i+1}</div><div style="flex:1"><div style="font-weight:500">${c.name}</div><div style="font-size:12px;color:var(--text-light)">${c.count} gönderi</div></div></div>`).join(''); }
+function renderAllShipments(st='',sf='') { const f=mockShipments.filter(s=>{const c=mockCustomers.find(x=>x.id===s.customerId);const str=`${s.id} ${c?c.name:''} ${s.sender} ${s.receiver}`.toLowerCase();return(!st||str.includes(st))&&(!sf||s.status===sf);}); document.getElementById('allShipments').innerHTML=f.map(s=>{const c=mockCustomers.find(x=>x.id===s.customerId);const sel=selectedShipmentIds.includes(s.id);return `<tr class="${sel?'selected-row':''}"><td><input type="checkbox" ${sel?'checked':''} onchange="toggleShipment('${s.id}',this.checked)"></td><td><strong>${s.id}</strong></td><td>${c?c.name:'-'}</td><td>${s.sender}</td><td>${s.receiver}</td><td>${s.weight} kg</td><td><span class="badge badge-${getBadgeClass(s.status)}">${s.status}</span></td><td><div class="action-buttons"><button class="btn btn-primary btn-sm" onclick="openUpdateModal('${s.id}')"><i class="fas fa-edit"></i></button><button class="btn btn-info btn-sm" onclick="viewLogs('${s.id}')"><i class="fas fa-clock-rotate-left"></i></button><button class="btn btn-danger btn-sm" onclick="deleteShipment('${s.id}')"><i class="fas fa-trash"></i></button></div></td></tr>`;}).join('')||'<tr><td colspan="8" class="empty-state"><i class="fas fa-box-open"></i><p>Kargo bulunamadı</p></td></tr>'; }
+document.getElementById('adminSearch')?.addEventListener('input', renderAllShipments); document.getElementById('statusFilter')?.addEventListener('change', renderAllShipments);
+window.clearFilters=()=>{document.getElementById('adminSearch').value='';document.getElementById('statusFilter').value='';renderAllShipments();};
+window.toggleShipment=(id,ck)=>{if(ck){if(!selectedShipmentIds.includes(id))selectedShipmentIds.push(id);}else selectedShipmentIds=selectedShipmentIds.filter(i=>i!==id); document.getElementById('selectedCount').textContent=selectedShipmentIds.length+' seçili'; document.getElementById('bulkActions').style.display=selectedShipmentIds.length>0?'flex':'none';};
+document.getElementById('selectAll')?.addEventListener('change',e=>{const cbs=document.querySelectorAll('#allShipments input[type="checkbox"]');cbs.forEach(cb=>{cb.checked=e.target.checked;const id=cb.closest('tr').querySelector('strong').textContent;if(e.target.checked){if(!selectedShipmentIds.includes(id))selectedShipmentIds.push(id);}else selectedShipmentIds=selectedShipmentIds.filter(i=>i!==id);}); document.getElementById('selectedCount').textContent=selectedShipmentIds.length+' seçili'; document.getElementById('bulkActions').style.display=selectedShipmentIds.length>0?'flex':'none';});
+window.bulkUpdateStatus=status=>{if(!selectedShipmentIds.length)return; selectedShipmentIds.forEach(id=>{const s=mockShipments.find(x=>x.id===id);if(s){s.status=status;s.logs.push({date:new Date().toLocaleString('tr-TR'),message:`Toplu güncelleme: ${status}`,status});}}); showToast(selectedShipmentIds.length+' kargo güncellendi'); selectedShipmentIds=[]; document.getElementById('selectAll').checked=false; document.getElementById('bulkActions').style.display='none'; updateAdminDashboard(); };
+window.bulkDelete=()=>{if(!selectedShipmentIds.length)return; if(!confirm(selectedShipmentIds.length+' kargo silinecek?'))return; selectedShipmentIds.forEach(id=>{const i=mockShipments.findIndex(s=>s.id===id);if(i!==-1)mockShipments.splice(i,1);}); showToast(selectedShipmentIds.length+' kargo silindi'); selectedShipmentIds=[]; document.getElementById('selectAll').checked=false; document.getElementById('bulkActions').style.display='none'; updateAdminDashboard(); };
+window.deleteShipment=id=>{if(!confirm('Bu kargo silinecek?'))return; const i=mockShipments.findIndex(s=>s.id===id);if(i!==-1)mockShipments.splice(i,1); showToast('Kargo silindi'); updateAdminDashboard(); };
+function populateCustomerSelect(){document.getElementById('shipmentCustomer').innerHTML=mockCustomers.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');}
+document.getElementById('newShipmentForm').addEventListener('submit',e=>{e.preventDefault();const ci=parseInt(document.getElementById('shipmentCustomer').value);const ns={id:generateId(),customerId:ci,sender:document.getElementById('senderAddress').value,senderAddress:document.getElementById('senderAddress').value,senderPhone:document.getElementById('senderPhone').value,receiver:document.getElementById('receiverAddress').value,receiverAddress:document.getElementById('receiverAddress').value,receiverPhone:document.getElementById('receiverPhone').value,status:'Alındı',weight:parseFloat(document.getElementById('shipmentWeight').value),note:document.getElementById('shipmentNote').value,deliveryType:document.getElementById('deliveryType').value,createdAt:new Date().toISOString().split('T')[0],lat:39.0+Math.random()*2,lng:32.0+Math.random()*3,logs:[{date:new Date().toLocaleString('tr-TR'),message:'Kargo oluşturuldu',status:'Alındı'}]};mockShipments.push(ns);notifications.unshift({title:'Yeni Kargo',desc:`${ns.id} oluşturuldu`,time:'Şimdi',read:false});showToast('Kargo oluşturuldu');e.target.reset();updateAdminDashboard();});
+document.getElementById('newCustomerForm').addEventListener('submit',e=>{e.preventDefault();const nc={id:mockCustomers.length+1,name:document.getElementById('customerName').value,email:document.getElementById('customerEmail').value,phone:document.getElementById('customerPhone').value,password:document.getElementById('customerPassword').value,username:document.getElementById('customerName').value.toLowerCase().replace(/\s+/g,'').substring(0,10),address:document.getElementById('customerAddress').value};mockCustomers.push(nc);notifications.unshift({title:'Yeni Müşteri',desc:`${nc.name} eklendi`,time:'Şimdi',read:false});showToast('Müşteri eklendi');e.target.reset();populateCustomerSelect();renderCustomers();document.getElementById('statCustomers').textContent=mockCustomers.length;});
+window.openUpdateModal=id=>{const s=mockShipments.find(x=>x.id===id);if(!s)return;document.getElementById('updateId').value=id;document.getElementById('currentStatusDisplay').innerHTML=`<span class="badge badge-${getBadgeClass(s.status)}">${s.status}</span>`;document.getElementById('newStatus').value=s.status;document.getElementById('updateModal').classList.add('active');};
+document.getElementById('closeModal').addEventListener('click',()=>document.getElementById('updateModal').classList.remove('active')); document.getElementById('cancelModal').addEventListener('click',()=>document.getElementById('updateModal').classList.remove('active'));
+document.getElementById('updateForm').addEventListener('submit',e=>{e.preventDefault();const id=document.getElementById('updateId').value,ns=document.getElementById('newStatus').value;const s=mockShipments.find(x=>x.id===id);if(!s)return;s.status=ns;s.logs.push({date:new Date().toLocaleString('tr-TR'),message:`Durum güncellendi: ${ns}`,status:ns});notifications.unshift({title:'Durum Güncellendi',desc:`${id} → ${ns}`,time:'Şimdi',read:false});showToast('Kargo güncellendi');document.getElementById('updateModal').classList.remove('active');updateAdminDashboard();});
+window.viewLogs=id=>{const s=mockShipments.find(x=>x.id===id);if(!s)return;document.getElementById('logModalContent').innerHTML=`<h3 style="margin-bottom:14px">${s.id}</h3><div class="timeline">${s.logs.slice().reverse().map(l=>`<div class="timeline-item"><div class="timeline-dot"></div><div class="timeline-content"><h4>${l.status}</h4><p>${l.message}</p><div class="timeline-date">${l.date}</div></div></div>`).join('')}</div>`;document.getElementById('logModal').classList.add('active');};
+document.getElementById('closeLogModal').addEventListener('click',()=>document.getElementById('logModal').classList.remove('active'));
+function renderCustomers(){document.getElementById('customersList').innerHTML=mockCustomers.map(c=>{const cnt=mockShipments.filter(s=>s.customerId===c.id).length;return `<div class="customer-card"><div class="customer-card-header"><h4>${c.name}</h4><div class="action-buttons"><button class="btn btn-primary btn-sm" onclick="viewCustomerShipments(${c.id})"><i class="fas fa-box"></i>Kargolar</button><button class="btn btn-danger btn-sm" onclick="deleteCustomer(${c.id})"><i class="fas fa-trash"></i></button></div></div><div class="customer-card-body"><div><span>E-posta:</span> ${c.email}</div><div><span>Telefon:</span> ${c.phone}</div><div><span>Adres:</span> ${c.address}</div><div><span>Kargo:</span> ${cnt}</div></div></div>`;}).join('');}
+document.getElementById('customerSearch')?.addEventListener('input',e=>{const t=e.target.value.toLowerCase();document.getElementById('customersList').innerHTML=mockCustomers.filter(c=>c.name.toLowerCase().includes(t)||c.email.toLowerCase().includes(t)).map(c=>{const cnt=mockShipments.filter(s=>s.customerId===c.id).length;return `<div class="customer-card"><div class="customer-card-header"><h4>${c.name}</h4><div class="action-buttons"><button class="btn btn-primary btn-sm" onclick="viewCustomerShipments(${c.id})"><i class="fas fa-box"></i>Kargolar</button><button class="btn btn-danger btn-sm" onclick="deleteCustomer(${c.id})"><i class="fas fa-trash"></i></button></div></div><div class="customer-card-body"><div><span>E-posta:</span> ${c.email}</div><div><span>Telefon:</span> ${c.phone}</div><div><span>Kargo:</span> ${cnt}</div></div></div>`;}).join('');});
+window.viewCustomerShipments=cid=>{const c=mockCustomers.find(x=>x.id===cid);const ss=mockShipments.filter(s=>s.customerId===cid);document.getElementById('customersList').innerHTML=`<h3 style="margin-bottom:14px">${c.name} - Kargolar</h3><table><thead><tr><th>Kargo No</th><th>Alıcı</th><th>Durum</th><th>Ağırlık</th><th>Tarih</th></tr></thead><tbody>${ss.map(s=>`<tr><td><strong>${s.id}</strong></td><td>${s.receiver}</td><td><span class="badge badge-${getBadgeClass(s.status)}">${s.status}</span></td><td>${s.weight} kg</td><td>${formatDate(s.createdAt)}</td></tr>`).join('')}</tbody></table>`;};
+window.deleteCustomer=cid=>{if(!confirm('Müşteri silinecek?'))return;const i=mockCustomers.findIndex(c=>c.id===cid);if(i!==-1)mockCustomers.splice(i,1);showToast('Müşteri silindi');renderCustomers();populateCustomerSelect();};
+function calculateCost(){const w=parseFloat(document.getElementById('calcWeight').value)||0;if(w<=0){document.getElementById('costResult').style.display='none';return;}let r={standard:25,express:45,sameDay:75}[document.getElementById('calcDeliveryType').value];const m={city:1,intercity:1.5,international:3}[document.getElementById('calcDistance').value];document.getElementById('calculatedCost').textContent='₺'+(w*r*m).toFixed(2);document.getElementById('costBreakdown').textContent=`${w} kg × ₺${r} × ${m} (mesafe)`;document.getElementById('costResult').style.display='block';}
+function exportShipments(){let c='Kargo No,Müşteri,Gönderen,Alıcı,Ağırlık,Durum,Tarih\n';mockShipments.forEach(s=>{const cu=mockCustomers.find(x=>x.id===s.customerId);c+=`${s.id},${cu?cu.name:''},${s.sender},${s.receiver},${s.weight},${s.status},${s.createdAt}\n`;});const b=new Blob([c],{type:'text/csv;charset=utf-8;'});const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='kargo_listesi.csv';l.click();showToast('CSV indirildi');}
+function exportTable(id){const t=document.getElementById(id);if(!t)return;const r=t.querySelectorAll('tr');let c='';r.forEach(r=>{const cells=r.querySelectorAll('th,td');c+=Array.from(cells).map(c=>c.textContent.trim()).join(',')+'\n';});const b=new Blob([c],{type:'text/csv'});const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='tablo.csv';l.click();showToast('Tablo indirildi');}
+
+// --- HARİTA FONKSİYONLARI ---
+function initAdminMap() {
+  const container = document.getElementById('adminMapContainer');
+  if (container && !adminMapInstance) {
+    setTimeout(() => {
+      if (!container) return;
+      adminMapInstance = L.map('adminMapContainer').setView([39.0, 35.0], 6);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap'}).addTo(adminMapInstance);
+      mockShipments.forEach(s => {
+        if(s.lat && s.lng) {
+          L.marker([s.lat, s.lng]).addTo(adminMapInstance).bindPopup(`<b>${s.id}</b><br>${s.status}<br>${s.receiverAddress}`);
+        }
+      });
+    }, 400);
+  }
+}
+window.resetMap = () => { adminMapInstance = null; initAdminMap(); };
+
+function trackOnMap(id) {
+  const s = mockShipments.find(x => x.id === id);
+  if (!s) return;
+  
+  // Müşteri panelinde haritayı aç ve o kargoya odakla
+  const mapContainer = document.getElementById('customerMapContainer');
+  if(mapContainer) {
+    // Harita yoksa oluştur, varsa boyutlarını yenile
+    if (!customerMapInstance) {
+      customerMapInstance = L.map('customerMapContainer').setView([s.lat, s.lng], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap'}).addTo(customerMapInstance);
+    } else {
+      customerMapInstance.setView([s.lat, s.lng], 13);
+      customerMapInstance.invalidateSize();
+    }
+    
+    // Marker ekle (Önceki markerları temizlemek istiyorsak, basitçe yeni bir marker ekliyoruz,
+    // ancak gelişmiş senaryolarda katman yönetimi yapılır. Burada basitçe yeni marker ekleyip açıyoruz.)
+    L.marker([s.lat, s.lng]).addTo(customerMapInstance).bindPopup(`<b>${s.id}</b><br>${s.status}<br>${s.receiverAddress}`).openPopup();
+    
+    // Haritanın görünmesini sağla
+    mapContainer.style.display = 'block';
+  }
+}
+
+// MÜŞTERİ İŞLEMLERİ
+function updateCustomerDashboard(){
+  if(!currentUser)return;
+  const ss=mockShipments.filter(s=>s.customerId===currentUser.id);
+  document.getElementById('custStatTotal').textContent=ss.length;
+  document.getElementById('custStatPending').textContent=ss.filter(s=>s.status!=='Teslim Edildi').length;
+  document.getElementById('custStatDelivered').textContent=ss.filter(s=>s.status==='Teslim Edildi').length;
+  document.getElementById('custStatWeight').textContent=ss.reduce((a,s)=>a+s.weight,0).toFixed(1);
+  document.getElementById('custActiveShipments').innerHTML=ss.slice().reverse().map(s=>`<tr><td><strong>${s.id}</strong></td><td>${s.receiver}</td><td><span class="badge badge-${getBadgeClass(s.status)}">${s.status}</span></td><td>${s.weight} kg</td><td>${formatDate(s.createdAt)}</td><td><button class="btn btn-primary btn-sm" onclick="trackShipmentFromList('${s.id}')"><i class="fas fa-location-dot"></i>Takip</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty-state">Kargo yok</td></tr>';
+  const lf=document.getElementById('customerLogFilter');lf.innerHTML='<option value="">Tüm Kargolar</option>'+ss.map(s=>`<option value="${s.id}">${s.id}</option>`).join('');
+  updateCustomerLogs();loadProfile();
+}
+window.trackShipmentFromList=id=>{document.getElementById('trackingInput').value=id;document.getElementById('trackBtn').click();};
+document.getElementById('customerLogFilter').addEventListener('change',updateCustomerLogs);
+function updateCustomerLogs(){
+  if(!currentUser)return;
+  const f=document.getElementById('customerLogFilter').value;
+  const ss=f?mockShipments.filter(s=>s.customerId===currentUser.id&&s.id===f):mockShipments.filter(s=>s.customerId===currentUser.id);
+  let all=[];ss.forEach(s=>s.logs.forEach(l=>all.push({...l,shipmentId:s.id,receiver:s.receiver})));
+  all.sort((a,b)=>new Date(b.date)-new Date(a.date));
+  document.getElementById('logsList').innerHTML=all.length?all.map(l=>`<div class="timeline-item"><div class="timeline-dot"></div><div class="timeline-content"><h4>${l.status} - ${l.shipmentId}</h4><p>${l.message} | Alıcı: ${l.receiver}</p><div class="timeline-date">${l.date}</div></div></div>`).join(''):'<div class="empty-state"><i class="fas fa-clock-rotate-left"></i><p>Hareket yok</p></div>';
+}
+document.getElementById('trackBtn').addEventListener('click',function(){
+  const input=document.getElementById('trackingInput').value.trim();
+  if(!input){showToast('Kargo no girin','error');return;}
+  const s=mockShipments.find(x=>x.id===input.toUpperCase());
+  if(!s){showToast('Kargo bulunamadı','error');document.getElementById('trackingResult').style.display='none';return;}
+  
+  document.getElementById('trackingNumber').textContent=s.id;
+  document.getElementById('trackingStatus').textContent=s.status;
+  document.getElementById('trackingSender').textContent=s.sender;
+  document.getElementById('trackingReceiver').textContent=s.receiver;
+  document.getElementById('trackingWeight').textContent=s.weight+' kg';
+  document.getElementById('trackingDate').textContent=formatDate(s.createdAt);
+  
+  // Progress bar güncelle
+  const si=statusOrder.indexOf(s.status);
+  statusOrder.forEach((st,i)=>{
+    const step=document.getElementById(`step-${getBadgeClass(st)}`);
+    step.classList.remove('active','completed');
+    if(i<si)step.classList.add('completed');
+    else if(i===si)step.classList.add('active');
+  });
+  
+  // Haritayı o kargoya göre ayarla
+  trackOnMap(s.id);
+  
+  document.getElementById('trackingResult').style.display='block';
+});
+document.getElementById('trackingInput').addEventListener('keypress',e=>{if(e.key==='Enter')document.getElementById('trackBtn').click();});
+window.copyTrackingNumber=()=>{navigator.clipboard.writeText(document.getElementById('trackingNumber').textContent).then(()=>showToast('Kopyalandı'));};
+window.selectDelivery=(el,type)=>{el.closest('.delivery-options').querySelectorAll('.delivery-option').forEach(o=>o.classList.remove('selected'));el.classList.add('selected');document.getElementById('selectedDeliveryType').value=type;};
+document.getElementById('newCourierRequestForm').addEventListener('submit',e=>{e.preventDefault();const ns={id:generateId(),customerId:currentUser.id,sender:currentUser.name,senderAddress:document.getElementById('courierSenderAddress').value,senderPhone:currentUser.phone,receiver:document.getElementById('courierReceiverName').value,receiverAddress:document.getElementById('courierReceiverAddress').value,receiverPhone:document.getElementById('courierPhone').value,status:'Alındı',weight:parseFloat(document.getElementById('courierWeight').value),note:document.getElementById('courierNote').value,deliveryType:document.getElementById('selectedDeliveryType').value,createdAt:new Date().toISOString().split('T')[0],lat:39.0+Math.random()*2,lng:32.0+Math.random()*3,logs:[{date:new Date().toLocaleString('tr-TR'),message:'Gönderi talebi oluşturuldu',status:'Alındı'}]};mockShipments.push(ns);showToast('Gönderi oluşturuldu');e.target.reset();updateCustomerDashboard();});
+function loadProfile(){if(!currentUser)return;document.getElementById('profileName').textContent=currentUser.name;document.getElementById('profileEmail').textContent=currentUser.email;document.getElementById('editProfileName').value=currentUser.name;document.getElementById('editProfileEmail').value=currentUser.email;document.getElementById('editProfilePhone').value=currentUser.phone;document.getElementById('editProfileAddress').value=currentUser.address||'';const ss=mockShipments.filter(s=>s.customerId===currentUser.id);document.getElementById('profileShipments').textContent=ss.length;document.getElementById('profileDelivered').textContent=ss.filter(s=>s.status==='Teslim Edildi').length;}
+document.getElementById('profileForm').addEventListener('submit',e=>{e.preventDefault();const c=mockCustomers.find(x=>x.id===currentUser.id);if(!c)return;c.name=document.getElementById('editProfileName').value;c.email=document.getElementById('editProfileEmail').value;c.phone=document.getElementById('editProfilePhone').value;c.address=document.getElementById('editProfileAddress').value;currentUser.name=c.name;currentUser.email=c.email;currentUser.phone=c.phone;currentUser.address=c.address;document.getElementById('customerDisplayName').textContent=c.name;document.getElementById('customerDisplayEmail').textContent=c.email;showToast('Profil güncellendi');loadProfile();});
+document.getElementById('faqList').innerHTML=faqData.map(f=>`<div style="margin-bottom:14px;padding:14px;background:var(--cream);border-radius:10px;cursor:pointer;border:1px solid var(--cream-dark)" onclick="this.querySelector('.faq-answer').style.display=this.querySelector('.faq-answer').style.display==='none'?'block':'none'"><div style="font-weight:600;margin-bottom:4px"><i class="fas fa-question-circle" style="color:var(--accent);margin-right:8px"></i>${f.q}</div><div class="faq-answer" style="display:none;margin-top:6px;color:var(--text-light);font-size:13px">${f.a}</div></div>`).join('');
+document.getElementById('changePasswordForm')?.addEventListener('submit',e=>{e.preventDefault();showToast('Şifre güncellendi');e.target.reset();});
+document.querySelectorAll('.delivery-option').forEach(el=>{el.addEventListener('click',function(){this.closest('.delivery-options').querySelectorAll('.delivery-option').forEach(o=>o.classList.remove('selected'));this.classList.add('selected');});});
+updateDate();
+</script>
+</body>
+</html>
+
